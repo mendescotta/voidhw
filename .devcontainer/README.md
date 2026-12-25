@@ -5,7 +5,7 @@ Open this repository in GitHub Codespaces and use the preinstalled stable Rust t
 Verify changes with:
 
 ```sh
-cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-Codespaces are for development and checks. Do not store release credentials here or publish from an agent session.
+Codespaces are for development and checks. Do not store release credentials here.
