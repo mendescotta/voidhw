@@ -52,14 +52,13 @@ to a new branch.
 ## Profiles
 
 Profiles are TOML in `data/profiles/` (compiled in) or a directory given with `--profiles`. See
-`src/profile.rs` for the schema. `tools/check-packages.py` verifies that every package exists in
+`core/src/profile.rs` for the schema. `tools/check-packages.py` verifies that every package exists in
 the Void repositories and that every service is shipped by one of the profile's packages.
 
-## Testing
+## Development
 
-`cargo test` runs the unit tests and integration tests against sysfs trees: real snapshots in
-`tests/fixtures/` and synthetic machines built in the tests. To add your machine:
-`voidhw --snapshot tests/fixtures/<name>` and write a test for the expected plan.
+`core/` decides what a machine needs and uses no operating system; `src/` reads sysfs and makes the
+changes. To report a machine that gets the wrong plan, attach the output of `voidhw --snapshot DIR`.
 
 ## Lineage
 

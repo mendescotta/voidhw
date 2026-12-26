@@ -1,65 +1,35 @@
-//! Copy the few sysfs/procfs files detection reads into a directory, so a machine can be
-//! reproduced in tests or attached to a bug report. Serial numbers and other identifying
-//! files are never copied.
-
-use std::fs;
-use std::io;
+// SPDX-License-Identifier: GPL-3.0-or-later
+use crate::error::Error;
+use crate::{files, scan};
 use std::path::Path;
+use voidhw_core::cpu;
 
 const PCI_FILES: [&str; 3] = ["vendor", "device", "class"];
 const USB_FILES: [&str; 2] = ["idVendor", "idProduct"];
 
-fn copy_files(src_dir: &Path, dst_dir: &Path, names: &[&str]) -> io::Result<()> {
-    fs::create_dir_all(dst_dir)?;
-    for name in names {
-        if let Ok(content) = fs::read(src_dir.join(name)) {
-            fs::write(dst_dir.join(name), content)?;
+/// Copies what a scan reads, and nothing that identifies the machine.
+pub fn write(root: &Path, target: &Path) -> Result<(), Error> {
+    for (bus, names) in [("pci", &PCI_FILES[..]), ("usb", &USB_FILES)] {
+        for device in scan::devices(root, bus)? {
+            let name = device.file_name().unwrap_or_default();
+            let copy = target.join("sys/bus").join(bus).join("devices").join(name);
+            copy_files(&device, &copy, names)?;
         }
+    }
+    let (from, to) = (root.join(scan::DMI), target.join(scan::DMI));
+    copy_files(&from, &to, &[scan::CHASSIS])?;
+    copy_files(&from, &to, &scan::DMI_NAMES)?;
+    if let Some(text) = files::read_if_possible(&root.join(scan::CPUINFO)) {
+        files::write(&target.join(scan::CPUINFO), &cpu::summary(&text))?;
     }
     Ok(())
 }
 
-/// Write a minimal sysfs/procfs tree for the machine rooted at `root` into `out`.
-pub fn write(root: &Path, out: &Path) -> io::Result<()> {
-    for (bus, files) in [("pci", &PCI_FILES[..]), ("usb", &USB_FILES[..])] {
-        let dir = root.join("sys/bus").join(bus).join("devices");
-        let Ok(entries) = fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let dst = out
-                .join("sys/bus")
-                .join(bus)
-                .join("devices")
-                .join(entry.file_name());
-            copy_files(&entry.path(), &dst, files)?;
+fn copy_files(from: &Path, to: &Path, names: &[&str]) -> Result<(), Error> {
+    for name in names {
+        if let Some(text) = files::read_if_possible(&from.join(name)) {
+            files::write(&to.join(name), &text)?;
         }
-    }
-    copy_files(
-        &root.join("sys/class/dmi/id"),
-        &out.join("sys/class/dmi/id"),
-        &["chassis_type", "sys_vendor", "product_name", "bios_vendor"],
-    )?;
-
-    // Only the CPU vendor, model and whether the hypervisor flag is set (first processor).
-    if let Ok(cpuinfo) = fs::read_to_string(root.join("proc/cpuinfo")) {
-        let kept: Vec<&str> = cpuinfo
-            .lines()
-            .take_while(|line| !line.trim().is_empty())
-            .filter(|line| line.starts_with("vendor_id") || line.starts_with("model name"))
-            .collect();
-        let hypervisor = cpuinfo
-            .lines()
-            .take_while(|line| !line.trim().is_empty())
-            .any(|line| {
-                line.starts_with("flags") && line.split_whitespace().any(|f| f == "hypervisor")
-            });
-        let mut text = kept.join("\n") + "\n";
-        if hypervisor {
-            text.push_str("flags\t\t: hypervisor\n");
-        }
-        fs::create_dir_all(out.join("proc"))?;
-        fs::write(out.join("proc/cpuinfo"), text)?;
     }
     Ok(())
 }
