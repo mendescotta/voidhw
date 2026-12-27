@@ -46,8 +46,8 @@ a service the init has no definition for is skipped with a message.
 Void ships four NVIDIA driver branches (`nvidia`, `nvidia580`, `nvidia470`, `nvidia390`). The branch
 for each GPU comes from NVIDIA's own supported-chips lists, compiled into
 `data/nvidia-branches.toml` by `tools/gen-nvidia-table.py`: the newest branch that lists the PCI
-device id wins. GPUs no Void driver supports stay on nouveau. Regenerate the table when Void moves
-to a new branch.
+device id wins. GPUs no Void driver supports stay on nouveau. `tools/check-packages.py`, which also runs
+monthly, fails when the table is older than the drivers in Void; then regenerate it.
 
 ## Profiles
 
